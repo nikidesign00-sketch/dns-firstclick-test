@@ -21,7 +21,7 @@ import { sweepFrom, sweepPage } from './components/liquid-glass/glass-sweep'
 import { GlassTabs, type GlassTabOption } from './components/liquid-glass/glass-tabs'
 import { ParticleObject } from './components/canvas-ui/ParticleObject'
 
-const ENDPOINT_URL = ''
+const ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbwzf38bh4nR75UHrat-b__GVZIhuLi_8GfMmRNeY8KwWjP6kD99s4p2RTMA2idKM-tf/exec'
 const STORAGE_KEY = 'dns_fc_results_lg_v1'
 const PARTICIPANT_KEY = 'dns_fc_participant_v1'
 const ATTEMPT_KEY = 'dns_fc_attempt_v1'
