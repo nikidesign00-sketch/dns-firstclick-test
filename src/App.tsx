@@ -438,6 +438,7 @@ export default function App() {
   const [subStep, setSubStep] = useState<1 | 2>(() => (initialSession?.subStep === 2 ? 2 : 1))
   const [started, setStarted] = useState(() => initialSession?.started ?? false)
   const [step2Bubble, setStep2Bubble] = useState(() => initialSession?.step2Bubble ?? false)
+  const [step2Exit, setStep2Exit] = useState(false)
   const [hintOpen, setHintOpen] = useState(false)
   const [pending, setPending] = useState<ClickRecord | null>(() => initialSession?.pending ?? null)
   const [confidence, setConfidence] = useState<'1' | '2' | '3' | '4' | '5' | null>(() => initialSession?.confidence ?? null)
@@ -474,6 +475,9 @@ export default function App() {
   const readMsRef = useRef(0)
   const shownAtRef = useRef(performance.now())
   const frameRef = useRef<HTMLDivElement>(null)
+  const step2ExitTimerRef = useRef<number>(0)
+
+  useEffect(() => () => window.clearTimeout(step2ExitTimerRef.current), [])
 
   useEffect(() => {
     const onResize = () => setIsNarrow(window.innerWidth < 1150)
@@ -532,7 +536,7 @@ export default function App() {
   const chipLabel = t.step2 && subStep === 2 ? `${numText}, шаг 2` : numText
 
   const handleStimClick = (ev: React.MouseEvent<HTMLDivElement>) => {
-    if (!started || step2Bubble || pending || !frameRef.current) return
+    if (!started || (step2Bubble && !step2Exit) || pending || !frameRef.current) return
     if (hintOpen) {
       setHintOpen(false)
       return
@@ -565,8 +569,10 @@ export default function App() {
       viewport_h: window.innerHeight,
     }
     if (t.step2 && subStep === 1 && res.hit === 'target') {
+      window.clearTimeout(step2ExitTimerRef.current)
       setRecords((prev) => [...prev, rec])
       setSubStep(2)
+      setStep2Exit(false)
       setStep2Bubble(true)
       return
     }
@@ -585,6 +591,8 @@ export default function App() {
       setTaskIdx((i) => i + 1)
       setSubStep(1)
       setStarted(false)
+      window.clearTimeout(step2ExitTimerRef.current)
+      setStep2Exit(false)
       setStep2Bubble(false)
       setHintOpen(false)
       readAtRef.current = performance.now()
@@ -643,10 +651,12 @@ export default function App() {
     if (key === 't2s2') {
       const idx = order.findIndex((x) => x.id === 't2')
       if (idx < 0) return
+      window.clearTimeout(step2ExitTimerRef.current)
       setScreen('task')
       setTaskIdx(idx)
       setSubStep(2)
       setStarted(true)
+      setStep2Exit(false)
       setStep2Bubble(true)
       setHintOpen(false)
       setPending(null)
@@ -654,10 +664,12 @@ export default function App() {
     }
     const idx = order.findIndex((x) => x.id === key)
     if (idx < 0) return
+    window.clearTimeout(step2ExitTimerRef.current)
     setScreen('task')
     setTaskIdx(idx)
     setSubStep(1)
     setStarted(true)
+    setStep2Exit(false)
     setStep2Bubble(false)
     setHintOpen(false)
     setPending(null)
@@ -681,6 +693,8 @@ export default function App() {
     setStarted(false)
     setPending(null)
     setSubStep(1)
+    window.clearTimeout(step2ExitTimerRef.current)
+    setStep2Exit(false)
     setStep2Bubble(false)
     setHintOpen(false)
     setConfidence(null)
@@ -951,8 +965,8 @@ export default function App() {
           </main>
 
           {/* Corner Liquid Glass Popover (verbatim UI kit morph, matching 442:9024 type & radius) */}
-          {started && !pending && !step2Bubble && (
-            <div className="fixed bottom-5 left-5 z-30">
+          {started && !pending && (!step2Bubble || step2Exit) && (
+            <div key={`${t.id}-${subStep}-pill`} className="corner-pill-enter-a fixed bottom-5 left-5 z-30">
               <GlassPopover from="top" surface="frosted" open={hintOpen} onOpenChange={setHintOpen}>
                 <GlassPopoverTrigger>
                   {`Задача ${chipLabel}`}
@@ -1089,7 +1103,7 @@ export default function App() {
                 tint={0.88}
                 blur={16}
                 optics={LIGHT_CARD_OPTICS}
-                className="glass-dialog-in squircle-60 rounded-[44px] border border-white/95 p-[32px] shadow-[0_20px_56px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                className={`${step2Exit ? 'step2-exit-a' : 'step2-enter-a'} squircle-60 rounded-[44px] border border-white/95 p-[32px] shadow-[0_20px_56px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]`}
               >
                 <div className="flex flex-col gap-[16px]">
                   <div className="flex items-start">
@@ -1107,8 +1121,14 @@ export default function App() {
                     size="lg"
                     className="font-display h-[48px] bg-[#111111] px-[32px] text-[15px] font-semibold text-white"
                     onClick={() => {
+                      if (step2Exit) return
                       shownAtRef.current = performance.now()
-                      setStep2Bubble(false)
+                      setStep2Exit(true)
+                      window.clearTimeout(step2ExitTimerRef.current)
+                      step2ExitTimerRef.current = window.setTimeout(() => {
+                        setStep2Bubble(false)
+                        setStep2Exit(false)
+                      }, 170)
                     }}
                   >
                     Понятно

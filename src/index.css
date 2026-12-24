@@ -277,7 +277,76 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stim-crossfade-in,
-  .stim-drift-in {
+  .stim-drift-in,
+  .step2-enter-a,
+  .step2-exit-a,
+  .corner-pill-enter-a {
     animation: none;
   }
+}
+
+/* Variant A: verbatim GlassDialog spring (omega 16, zeta 0.6) for Step 2 card & corner pill */
+@keyframes step2FadeInA {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes step2InA {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes step2OutA {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.97);
+  }
+}
+
+@keyframes cornerPillInA {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.step2-enter-a {
+  transform-origin: center top;
+  animation:
+    step2FadeInA 220ms ease-out 120ms both,
+    step2InA 600ms linear(0, 0.094, 0.303, 0.54, 0.752, 0.914, 1.02, 1.076, 1.094, 1.089, 1.07, 1.048, 1.027, 1.011, 1, 0.993, 0.991, 0.991, 0.993, 0.995, 1) 120ms both;
+  will-change: transform, opacity;
+}
+
+.step2-exit-a {
+  transform-origin: center top;
+  pointer-events: none;
+  animation: step2OutA 160ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  will-change: transform, opacity;
+}
+
+.corner-pill-enter-a {
+  transform-origin: left bottom;
+  animation:
+    step2FadeInA 200ms ease-out 90ms both,
+    cornerPillInA 600ms linear(0, 0.094, 0.303, 0.54, 0.752, 0.914, 1.02, 1.076, 1.094, 1.089, 1.07, 1.048, 1.027, 1.011, 1, 0.993, 0.991, 0.991, 0.993, 0.995, 1) 90ms both;
+  will-change: transform, opacity;
 }
