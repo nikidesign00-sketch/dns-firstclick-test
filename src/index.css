@@ -181,3 +181,66 @@
   pointer-events: none;
   z-index: 15;
 }
+
+/* Responsive 1440×900 stimulus stage with full-bleed DNS header & page continuation */
+.fc-stage {
+  container-type: size;
+  --fc-w: min(100cqw, calc(100cqh * 1.6));
+  --fc-h: calc(var(--fc-w) * 0.625);
+  background: #f6f6f6;
+}
+
+.fc-stage[data-backdrop="modal"] {
+  background: #8f9299;
+}
+
+.fc-stage[data-backdrop="home"] {
+  background: #f7f7f7;
+}
+
+.fc-frame {
+  width: var(--fc-w);
+  height: var(--fc-h);
+  flex-shrink: 0;
+}
+
+.fc-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.fc-backdrop-default {
+  background: linear-gradient(
+    to bottom,
+    #ffffff 0,
+    #ffffff calc(var(--fc-h) * 0.16),
+    #ebebeb calc(var(--fc-h) * 0.16),
+    #f6f6f6 calc(var(--fc-h) * 0.1633),
+    #f6f6f6 100%
+  );
+}
+
+.fc-backdrop-modal {
+  background: linear-gradient(
+    to bottom,
+    #94979e 0,
+    #94979e calc(var(--fc-h) * 0.16),
+    #898c93 calc(var(--fc-h) * 0.16),
+    #8f9299 calc(var(--fc-h) * 0.1633),
+    #8f9299 100%
+  );
+}
+
+.fc-backdrop-home {
+  background: linear-gradient(
+    to bottom,
+    #ffffff 0,
+    #ffffff calc(var(--fc-h) * 0.16),
+    #fefefe calc(var(--fc-h) * 0.2),
+    #fbfbfb calc(var(--fc-h) * 0.5),
+    #f7f7f7 calc(var(--fc-h) * 0.8),
+    #f7f7f7 100%
+  );
+}

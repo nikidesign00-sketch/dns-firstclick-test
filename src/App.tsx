@@ -491,6 +491,11 @@ export default function App() {
 
   const t = order[taskIdx]
   const view = subStep === 2 && t.step2 ? t.step2 : t
+  const backdropKind = view.img.includes('t2-modal')
+    ? 'modal'
+    : view.img.includes('t5-home')
+      ? 'home'
+      : 'default'
   const numText = `${taskIdx + 1} из ${order.length}`
   const chipLabel = t.step2 && subStep === 2 ? `${numText}, шаг 2` : numText
 
@@ -808,13 +813,17 @@ export default function App() {
           </div>
         </div>
       ) : (
-        <div className="relative flex min-h-dvh w-full flex-col bg-[#f4f4f6]">
-          {/* Full-width 1440×900 DNS screen */}
-          <main className="flex w-full flex-1 items-center justify-center">
+        <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#f6f6f6]">
+          {/* Viewport-fitted 1440×900 DNS screen with seamless full-bleed header/bg */}
+          <main
+            data-backdrop={backdropKind}
+            className="fc-stage relative flex size-full items-start justify-center overflow-hidden"
+          >
+            <div aria-hidden className={`fc-backdrop fc-backdrop-${backdropKind}`} />
             <div
               ref={frameRef}
               onClick={handleStimClick}
-              className="relative aspect-[1440/900] w-full cursor-crosshair overflow-hidden bg-white"
+              className="fc-frame relative z-10 cursor-crosshair overflow-hidden bg-white"
             >
               <img
                 key={view.img}
