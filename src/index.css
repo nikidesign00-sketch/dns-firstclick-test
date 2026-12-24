@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dot: #3c19ff;
+}
+
+@layer base {
+  html,
+  body,
+  #root,
+  button,
+  input,
+  textarea,
+  label {
+    font-family: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background: #f4f4f5;
+    color: #111111;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Matches Figma 60% corner smoothing on Chromium (falls back to circular border-radius elsewhere) */
+.squircle-60 {
+  corner-shape: superellipse(1.6);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Clean #f4f4f5 background matching edited UI-01 (441:4683) */
+.lg-clean-bg {
+  background: #f4f4f5;
+}
+
+/* Unified seamless entrance — driven by live MotionTuner CSS variables */
+@keyframes luxEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--enter-y, 16px), 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lux-in {
+  animation: luxEnter var(--enter-dur, 830ms) var(--enter-ease, cubic-bezier(0.32, 0.72, 0, 1)) both;
+  animation-delay: var(--d, 0ms);
+  will-change: transform, opacity;
+}
+
+/* Verbatim GlassDialog spring (omega 16, zeta 0.6) from liquid-glass/glass-dialog.tsx */
+@keyframes glassDialogScale {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes glassDialogFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.glass-dialog-in {
+  animation:
+    glassDialogFade 0.22s ease-out both,
+    glassDialogScale 0.6s linear(0, 0.094, 0.303, 0.54, 0.752, 0.914, 1.02, 1.076, 1.094, 1.089, 1.07, 1.048, 1.027, 1.011, 1, 0.993, 0.991, 0.991, 0.993, 0.995, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes glassPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.pop-in {
+  animation: glassPop 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes veilIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.veil-in {
+  animation: veilIn 0.36s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lux-in,
+  .glass-dialog-in,
+  .pop-in,
+  .veil-in {
+    animation: none;
+  }
+}
+
+.aoi-box {
+  position: absolute;
+  border: 1.5px dashed #18794e;
+  background: rgba(24, 121, 78, 0.12);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 12;
+}
+.aoi-box.distractor {
+  border-color: #b42318;
+  background: rgba(180, 35, 24, 0.1);
+}
+.aoi-box.probe {
+  border-color: #3c19ff;
+  background: rgba(60, 25, 255, 0.1);
+}
+.aoi-tag {
+  position: absolute;
+  top: -18px;
+  right: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  background: #18794e;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.aoi-box.distractor .aoi-tag {
+  background: #b42318;
+}
+.aoi-box.probe .aoi-tag {
+  background: #3c19ff;
+}
+.aoi-box.tag-bottom .aoi-tag {
+  top: auto;
+  bottom: -18px;
+}
+.click-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 15;
+}
