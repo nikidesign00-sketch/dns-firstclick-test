@@ -491,11 +491,43 @@ export default function App() {
 
   const t = order[taskIdx]
   const view = subStep === 2 && t.step2 ? t.step2 : t
-  const backdropKind = view.img.includes('t2-modal')
+  const backdropKind: 'default' | 'modal' | 'home' = view.img.includes('t2-modal')
     ? 'modal'
     : view.img.includes('t5-home')
       ? 'home'
       : 'default'
+
+  // Preload & decode all task screenshots on mount so transitions never flash white
+  useEffect(() => {
+    const urls = new Set<string>()
+    for (const task of TASKS) {
+      urls.add(task.img)
+      if (task.step2) urls.add(task.step2.img)
+    }
+    urls.forEach((url) => {
+      const img = new Image()
+      img.decoding = 'async'
+      img.src = url
+      img.decode?.().catch(() => {})
+    })
+  }, [])
+
+  // Keep the outgoing screen painted underneath during crossfade (updated before paint)
+  const [activeScreen, setActiveScreen] = useState<{ img: string; kind: 'default' | 'modal' | 'home' }>({
+    img: view.img,
+    kind: backdropKind,
+  })
+  const [prevScreen, setPrevScreen] = useState<{ img: string; kind: 'default' | 'modal' | 'home' } | null>(null)
+  if (activeScreen.img !== view.img) {
+    setPrevScreen(activeScreen)
+    setActiveScreen({ img: view.img, kind: backdropKind })
+  }
+  useEffect(() => {
+    if (!prevScreen) return
+    const timer = window.setTimeout(() => setPrevScreen(null), 540)
+    return () => window.clearTimeout(timer)
+  }, [prevScreen])
+
   const numText = `${taskIdx + 1} из ${order.length}`
   const chipLabel = t.step2 && subStep === 2 ? `${numText}, шаг 2` : numText
 
@@ -571,36 +603,39 @@ export default function App() {
         setScreen('done')
       })
     }
-    const work = ENDPOINT_URL
-      ? fetch(ENDPOINT_URL, {
-          method: 'POST',
-          // text/plain avoids CORS preflight on Google Apps Script web apps
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            participant_id: participantId,
-            attempt,
-            sessionId,
-            user_agent: navigator.userAgent,
-            records: nextRecords,
-          }),
+    // Send to Google Sheets immediately in the background (keepalive survives tab close)
+    // so the green sweep wave never stalls waiting for Apps Script cold starts.
+    if (ENDPOINT_URL) {
+      fetch(ENDPOINT_URL, {
+        method: 'POST',
+        // text/plain avoids CORS preflight on Google Apps Script web apps
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        keepalive: true,
+        body: JSON.stringify({
+          participant_id: participantId,
+          attempt,
+          sessionId,
+          user_agent: navigator.userAgent,
+          records: nextRecords,
+        }),
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          setSaveStatus('sent')
         })
-          .then((r) => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`)
-            setSaveStatus('sent')
-          })
-          .catch(() => {
-            try {
-              const q = JSON.parse(localStorage.getItem(UNSENT_KEY) || '[]')
-              localStorage.setItem(UNSENT_KEY, JSON.stringify([...q, ...nextRecords]))
-            } catch {}
-            setSaveStatus('err')
-          })
-      : new Promise<void>((res) => {
-          setSaveStatus('local')
-          setTimeout(res, 220)
+        .catch(() => {
+          try {
+            const q = JSON.parse(localStorage.getItem(UNSENT_KEY) || '[]')
+            localStorage.setItem(UNSENT_KEY, JSON.stringify([...q, ...nextRecords]))
+          } catch {}
+          setSaveStatus('err')
         })
+    } else {
+      setSaveStatus('local')
+    }
+    const work = Promise.resolve()
     if (!btn || !sweepPage({ ...sweepFrom(btn, 'center'), from: 'center', colors: SWEEP_GREEN, work, change: commitDone })) {
-      work.then(commitDone)
+      commitDone()
     }
   }
 
@@ -819,18 +854,47 @@ export default function App() {
             data-backdrop={backdropKind}
             className="fc-stage relative flex size-full items-start justify-center overflow-hidden"
           >
-            <div aria-hidden className={`fc-backdrop fc-backdrop-${backdropKind}`} />
+            {prevScreen && prevScreen.kind !== backdropKind && (
+              <div aria-hidden className={`fc-backdrop fc-backdrop-${prevScreen.kind}`} />
+            )}
+            <div
+              key={backdropKind}
+              aria-hidden
+              className={`fc-backdrop fc-backdrop-${backdropKind} ${
+                prevScreen && prevScreen.kind !== backdropKind ? 'stim-crossfade-in' : ''
+              }`}
+            />
             <div
               ref={frameRef}
               onClick={handleStimClick}
               className="fc-frame relative z-10 cursor-crosshair overflow-hidden bg-white"
             >
+              {prevScreen && (
+                <img
+                  key={`prev-${prevScreen.img}`}
+                  src={prevScreen.img}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 block size-full select-none object-cover"
+                  style={{
+                    filter: !started && !pending ? 'blur(28px) saturate(1.12)' : undefined,
+                    transform: !started && !pending ? 'scale(1.06)' : undefined,
+                  }}
+                />
+              )}
               <img
                 key={view.img}
                 src={view.img}
                 alt="Экран конфигуратора"
                 draggable={false}
-                className="block size-full select-none object-cover"
+                className={`relative block size-full select-none object-cover ${
+                  prevScreen
+                    ? !started && !pending
+                      ? 'stim-drift-in'
+                      : 'stim-crossfade-in'
+                    : ''
+                }`}
                 style={{
                   filter: !started && !pending ? 'blur(28px) saturate(1.12)' : undefined,
                   transform: !started && !pending ? 'scale(1.06)' : undefined,
@@ -910,44 +974,108 @@ export default function App() {
             </div>
           )}
 
-          {/* Pre-task Liquid Glass Card matching edited 442:9024 with GlassDialog spring reveal */}
-          {!started && !pending && (
+          {/* Persistent frosted veil: never unmounts between post-click and next task intro */}
+          {(pending || !started) && (
             <div className="veil-in fixed inset-0 z-40 flex items-center justify-center bg-white/50 p-6 backdrop-blur-[28px]">
-              <GlassCard
-                key={`${t.id}-${subStep}-cover`}
-                material="clear"
-                surface="liquid"
-                tintColor="#ffffff"
-                tint={0.88}
-                blur={16}
-                optics={LIGHT_CARD_OPTICS}
-                className="glass-dialog-in squircle-60 w-full max-w-[458px] rounded-[44px] border border-white/95 p-[32px] shadow-[0_20px_56px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]"
-              >
-                <div className="flex flex-col gap-[16px]">
-                  <div className="flex items-start">
-                    <GlassBadge speed={0.32} showDot={false} className="bg-[#c86336] text-white">
-                      {numText}
-                    </GlassBadge>
+              {!started && !pending ? (
+                <GlassCard
+                  key={`${t.id}-${subStep}-cover`}
+                  material="clear"
+                  surface="liquid"
+                  tintColor="#ffffff"
+                  tint={0.88}
+                  blur={16}
+                  optics={LIGHT_CARD_OPTICS}
+                  className="glass-dialog-in squircle-60 w-full max-w-[458px] rounded-[44px] border border-white/95 p-[32px] shadow-[0_20px_56px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                >
+                  <div className="flex flex-col gap-[16px]">
+                    <div className="flex items-start">
+                      <GlassBadge speed={0.32} showDot={false} className="bg-[#c86336] text-white">
+                        {numText}
+                      </GlassBadge>
+                    </div>
+                    <p className="font-display m-0 pb-[24px] text-[23px] leading-[28.52px] font-medium text-[#111111]">
+                      {view.prompt}
+                    </p>
                   </div>
-                  <p className="font-display m-0 pb-[24px] text-[23px] leading-[28.52px] font-medium text-[#111111]">
-                    {view.prompt}
-                  </p>
-                </div>
-                <div className="flex h-[48px] items-center">
-                  <GlassButton
-                    material="tinted"
-                    size="lg"
-                    className="font-display h-[48px] bg-[#111111] px-[32px] text-[15px] font-semibold text-white"
-                    onClick={() => {
-                      readMsRef.current = Math.round(performance.now() - readAtRef.current)
-                      shownAtRef.current = performance.now()
-                      setStarted(true)
-                    }}
-                  >
-                    Открыть экран
-                  </GlassButton>
-                </div>
-              </GlassCard>
+                  <div className="flex h-[48px] items-center">
+                    <GlassButton
+                      material="tinted"
+                      size="lg"
+                      className="font-display h-[48px] bg-[#111111] px-[32px] text-[15px] font-semibold text-white"
+                      onClick={() => {
+                        readMsRef.current = Math.round(performance.now() - readAtRef.current)
+                        shownAtRef.current = performance.now()
+                        setStarted(true)
+                      }}
+                    >
+                      Открыть экран
+                    </GlassButton>
+                  </div>
+                </GlassCard>
+              ) : pending ? (
+                <GlassCard
+                  key={`${t.id}-${subStep}-post`}
+                  material="clear"
+                  surface="liquid"
+                  tintColor="#ffffff"
+                  tint={0.88}
+                  blur={16}
+                  optics={LIGHT_CARD_OPTICS}
+                  className="glass-dialog-in squircle-60 w-full max-w-[440px] rounded-[44px] border border-white/95 p-[28px] shadow-[0_20px_56px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]"
+                >
+                  <div className="flex flex-col gap-[16px]">
+                    <div className="flex items-start">
+                      <GlassBadge
+                        speed={0.24}
+                        showDot={false}
+                        className="h-[22px] w-[108px] bg-[#018B4E]! text-[11px] font-semibold text-white!"
+                      >
+                        {showAoi ? pending.aoi_label : 'Клик записан'}
+                      </GlassBadge>
+                    </div>
+                    <div className="font-display pb-[12px] pl-[4px] text-[23px] leading-[28.52px] font-medium text-[#111111]">
+                      Насколько уверены?
+                    </div>
+                  </div>
+                  <div className="flex flex-col">
+                    <GlassTabs
+                      aria-label="Уверенность в выборе"
+                      surface="liquid"
+                      size="md"
+                      options={CONF_OPTIONS}
+                      value={confidence}
+                      onValueChange={setConfidence}
+                      highlightClassName="bg-white shadow-[0_2px_4px_rgba(0,0,0,0.08)]"
+                      className="h-[44px] w-full bg-[#f2f2f2] p-[4px] [&_[role=radio]]:h-[36px] [&_[role=radio]]:flex-1 [&_[role=radio]]:text-[14px]"
+                    />
+                    <div className="flex h-[19px] items-start justify-between px-[4px] pt-[6px] text-[11px] leading-normal text-[#8a8a8a]">
+                      <span>Наугад</span>
+                      <span>Точно сюда</span>
+                    </div>
+                  </div>
+                  <div className="pt-[20px]">
+                    <textarea
+                      id="fc-comment"
+                      name="comment"
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder={`${t.followup} (необязательно)`}
+                      className="no-scrollbar font-display block h-[88px] w-full resize-none rounded-[20px] border border-black/10 bg-white/75 px-[14px] py-[12px] text-[14px] leading-normal text-[#111111] outline-none placeholder:text-[#8a8a8a] focus:border-[#111111] focus:bg-white"
+                    />
+                  </div>
+                  <div className="flex items-start pt-[20px]">
+                    <GlassButton
+                      material="tinted"
+                      size="lg"
+                      className="font-display h-[48px] bg-[#111111] px-[32px] text-[15px] font-semibold text-white"
+                      onClick={(e) => handleNext(e.currentTarget)}
+                    >
+                      Дальше
+                    </GlassButton>
+                  </div>
+                </GlassCard>
+              ) : null}
             </div>
           )}
 
@@ -984,72 +1112,6 @@ export default function App() {
                     }}
                   >
                     Понятно
-                  </GlassButton>
-                </div>
-              </GlassCard>
-            </div>
-          )}
-
-          {/* Post-click Liquid Glass Card matching 441:4790 (always luminous light glass, never flips dark) */}
-          {pending && (
-            <div className="veil-in fixed inset-0 z-40 flex items-center justify-center bg-white/50 p-6 backdrop-blur-[28px]">
-              <GlassCard
-                material="clear"
-                surface="liquid"
-                tintColor="#ffffff"
-                tint={0.88}
-                blur={16}
-                optics={LIGHT_CARD_OPTICS}
-                className="glass-dialog-in squircle-60 w-full max-w-[440px] rounded-[44px] border border-white/95 p-[28px] shadow-[0_20px_56px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]"
-              >
-                <div className="flex flex-col gap-[16px]">
-                  <div className="flex items-start">
-                    <GlassBadge
-                      speed={0.24}
-                      showDot={false}
-                      className="h-[22px] w-[108px] bg-[#018B4E]! text-[11px] font-semibold text-white!"
-                    >
-                      {showAoi ? pending.aoi_label : 'Клик записан'}
-                    </GlassBadge>
-                  </div>
-                  <div className="font-display pb-[12px] pl-[4px] text-[23px] leading-[28.52px] font-medium text-[#111111]">
-                    Насколько уверены?
-                  </div>
-                </div>
-                <div className="flex flex-col">
-                  <GlassTabs
-                    aria-label="Уверенность в выборе"
-                    surface="liquid"
-                    size="md"
-                    options={CONF_OPTIONS}
-                    value={confidence}
-                    onValueChange={setConfidence}
-                    highlightClassName="bg-white shadow-[0_2px_4px_rgba(0,0,0,0.08)]"
-                    className="h-[44px] w-full bg-[#f2f2f2] p-[4px] [&_[role=radio]]:h-[36px] [&_[role=radio]]:flex-1 [&_[role=radio]]:text-[14px]"
-                  />
-                  <div className="flex h-[19px] items-start justify-between px-[4px] pt-[6px] text-[11px] leading-normal text-[#8a8a8a]">
-                    <span>Наугад</span>
-                    <span>Точно сюда</span>
-                  </div>
-                </div>
-                <div className="pt-[20px]">
-                  <textarea
-                    id="fc-comment"
-                    name="comment"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder={`${t.followup} (необязательно)`}
-                    className="no-scrollbar font-display block h-[88px] w-full resize-none rounded-[20px] border border-black/10 bg-white/75 px-[14px] py-[12px] text-[14px] leading-normal text-[#111111] outline-none placeholder:text-[#8a8a8a] focus:border-[#111111] focus:bg-white"
-                  />
-                </div>
-                <div className="flex items-start pt-[20px]">
-                  <GlassButton
-                    material="tinted"
-                    size="lg"
-                    className="font-display h-[48px] bg-[#111111] px-[32px] text-[15px] font-semibold text-white"
-                    onClick={(e) => handleNext(e.currentTarget)}
-                  >
-                    Дальше
                   </GlassButton>
                 </div>
               </GlassCard>
