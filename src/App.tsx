@@ -1060,7 +1060,7 @@ export default function App() {
                       options={CONF_OPTIONS}
                       value={confidence}
                       onValueChange={setConfidence}
-                      highlightClassName="bg-white shadow-[0_2px_4px_rgba(0,0,0,0.08)]"
+                      highlightClassName="bg-white"
                       className="h-[44px] w-full bg-[#f2f2f2] p-[4px] [&_[role=radio]]:h-[36px] [&_[role=radio]]:flex-1 [&_[role=radio]]:text-[14px]"
                     />
                     <div className="flex h-[19px] items-start justify-between px-[4px] pt-[6px] text-[11px] leading-normal text-[#8a8a8a]">
